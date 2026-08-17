@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>CRATE RUSH - v1.0.1</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f1b;
+    --panel: #1a1a2e;
+    --panel-edge: #2c2c4a;
+    --wall: #4a4e69;
+    --wall-edge: #2a2c3d;
+    --floor: #22223b;
+    --door: #3d3d5c;
+    --door-hatch: #5a5a82;
+    --crate: #c9922e;
+    --crate-edge: #593f0b;
+    --gem: #4cc9f0;
+    --gem-edge: #0f8bb0;
+    --player: #ff477e;
+    --player-edge: #7a1533;
+    --text: #f1faee;
+    --accent: #ffdd57;
+    --danger: #ff5d5d;
+    --dash-ready: #48e39c;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: 'VT323', monospace; 
+    height: 100vh; height: 100dvh; overflow: hidden;
+  }
+  #app {
+    height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 10px 12px; gap: 4px; position: relative; overflow: hidden;
+  }
+  h1.logo {
+    font-family: 'Press Start 2P', monospace; font-size: clamp(16px, 4vw, 26px);
+    color: var(--accent); text-shadow: 3px 3px 0 #7a3b00, 0 0 18px rgba(255,221,87,0.3);
+    margin: 0; text-align: center; flex: 0 0 auto;
+  }
+  .subtitle { font-size: 15px; color: #9a9ac0; text-align: center; flex: 0 0 auto; margin-bottom: 4px;}
+
+  .panel {
+    background: var(--panel); border: 4px solid var(--panel-edge);
+    box-shadow: 0 0 0 4px #000, 6px 6px 0 rgba(0,0,0,0.5);
+    padding: 16px 20px; border-radius: 6px; max-width: 580px; width: 100%;
+    text-align: center; animation: fadeIn .25s ease;
+  }
+  @keyframes fadeIn { from {opacity: 0; transform: translateY(6px);} to {opacity: 1; transform: translateY(0);} }
+  .panel p { font-size: 18px; line-height: 1.4; color: #c9c9e8; margin: 8px 0; }
+  .panel .big-msg { font-family: 'Press Start 2P', monospace; font-size: 18px; color: var(--accent); margin-bottom: 10px; }
+
+  button {
+    font-family: 'Press Start 2P', monospace; font-size: 12px; background: var(--gem);
+    color: #031017; border: none; border-bottom: 4px solid var(--gem-edge);
+    padding: 12px 18px; border-radius: 4px; cursor: pointer; margin-top: 12px;
+    letter-spacing: 1px; transition: transform .06s ease; width: 100%;
+  }
+  button:hover { filter: brightness(1.1); }
+  button:active { transform: translateY(3px); border-bottom-width: 1px; }
+  button.secondary { background: #3d3d5c; color: var(--text); border-bottom-color: #1f1f33; }
+
+  #screen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 100%; flex: 1 1 auto; min-height: 0;
+  }
+
+  #hud {
+    display: flex; justify-content: space-between; align-items: center;
+    width: 100%; max-width: 640px; margin-bottom: 4px;
+    font-family: 'Press Start 2P', monospace; font-size: 9px; color: var(--text); flex: 0 0 auto;
+  }
+  #hud .hud-block { background: var(--panel); border: 3px solid var(--panel-edge); padding: 6px; border-radius: 4px; }
+  
+  #dashWrap {
+    width: 100%; max-width: 640px; height: 10px; background: #000;
+    border: 3px solid var(--panel-edge); border-radius: 4px; margin-bottom: 6px; overflow: hidden; flex: 0 0 auto; position: relative;
+  }
+  #dashBar { height: 100%; width: 100%; background: var(--dash-ready); transition: width .1s linear; }
+  .dash-label { position: absolute; width: 100%; text-align: center; top: -3px; font-size: 10px; font-weight: bold; color: #fff; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+
+  #gameWrap {
+    position: relative; width: 100%; max-width: 720px; flex: 1 1 auto; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #gameCanvas {
+    display: block; max-width: 100%; max-height: 100%;
+    object-fit: contain; image-rendering: pixelated; image-rendering: crisp-edges;
+    border: 4px solid var(--panel-edge); box-shadow: 0 0 0 4px #000, 0 8px 24px rgba(0,0,0,0.5);
+    border-radius: 6px; background: var(--floor);
+  }
+
+  #controls {
+    margin-top: 6px; display: flex; justify-content: space-between; align-items: center;
+    width: 100%; max-width: 640px; flex: 0 0 auto; padding: 0 10px;
+  }
+  .dpad {
+    position: relative; width: 120px; height: 120px; background: rgba(26,26,46,0.6);
+    border: 3px solid var(--panel-edge); border-radius: 50%;
+  }
+  .dpad-btn {
+    position: absolute; background: #2c2c4a; color: var(--text); border: none; font-size: 20px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 4px;
+    box-shadow: 0 2px 0 #17172a;
+  }
+  .dpad-btn:active { background: #4a4a75; transform: scale(0.95); }
+  #btn-up { top: 4px; left: 40px; width: 40px; height: 36px; border-radius: 6px 6px 2px 2px; }
+  #btn-down { bottom: 4px; left: 40px; width: 40px; height: 36px; border-radius: 2px 2px 6px 6px; }
+  #btn-left { top: 40px; left: 4px; width: 36px; height: 40px; border-radius: 6px 2px 2px 6px; }
+  #btn-right { top: 40px; right: 4px; width: 36px; height: 40px; border-radius: 2px 6px 6px 2px; }
+
+  .action-pad {
+    display: flex; gap: 10px; align-items: center;
+  }
+  .action-btn {
+    width: 58px; height: 58px; font-size: 11px; border-radius: 50%; font-family: 'Press Start 2P', monospace;
+    display: flex; align-items: center; justify-content: center; border: none; cursor: pointer;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.4);
+  }
+  #dashBtn { background: var(--gem); color: #031017; border-bottom: 4px solid var(--gem-edge); }
+  #restartBtn { background: #3d3d5c; color: var(--text); border-bottom: 4px solid #1f1f33; font-size: 18px; }
+  .action-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.4); }
+
+  .world-map-container {
+    display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 580px;
+    background: var(--panel); border: 4px solid var(--panel-edge); border-radius: 6px; padding: 14px;
+    box-shadow: 0 0 0 4px #000, 6px 6px 0 rgba(0,0,0,0.5);
+  }
+  .world-header-row {
+    display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 10px;
+  }
+  .world-tabs { display: flex; gap: 6px; }
+  .world-tab {
+    font-family: 'Press Start 2P', monospace; font-size: 9px; padding: 8px 10px; background: #22223b;
+    border: 2px solid var(--panel-edge); color: #8a8ab5; cursor: pointer; border-radius: 4px; text-align: center;
+  }
+  .world-tab.active { background: var(--gem); color: #031017; border-color: var(--gem-edge); font-weight: bold; }
+  
+  .duo-path-wrapper {
+    position: relative; width: 100%; height: 260px; background: var(--floor);
+    border: 2px solid var(--panel-edge); border-radius: 6px; overflow-y: auto; padding: 20px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+  }
+  .duo-row {
+    display: flex; justify-content: center; gap: 32px; width: 100%; position: relative;
+  }
+  .stage-node {
+    width: 52px; height: 52px; background: #2c2c4a; border: 4px solid #4a4e69; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: 'Press Start 2P', monospace; font-size: 11px; color: var(--text); cursor: pointer;
+    transition: transform .15s ease, filter .15s ease; position: relative; z-index: 2;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.5);
+  }
+  .stage-node:hover { transform: scale(1.15); filter: brightness(1.2); border-color: var(--accent); }
+  .stage-node.unlocked { background: var(--gem); border-color: var(--gem-edge); color: #031017; animation: bounceNode 2s infinite ease-in-out; }
+  .stage-node.completed { background: #2e7d32; border-color: #48e39c; color: #fff; }
+  @keyframes bounceNode { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+  .stage-node span.node-num { font-size: 11px; font-weight: bold; }
+  .stage-node span.node-star { font-size: 8px; margin-top: 1px; }
+
+  .scroll-box::-webkit-scrollbar { width: 6px; }
+  .scroll-box::-webkit-scrollbar-track { background: var(--floor); border-radius: 4px; }
+  .scroll-box::-webkit-scrollbar-thumb { background: var(--door-hatch); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="chrome">
+    <h1 class="logo">CRATE RUSH</h1>
+    <div class="subtitle">versão 1.0.1</div>
+  </div>
+  <div id="screen"></div>
+</div>
+
+<script>
+(function(){
+  const TOTAL_LEVELS = 30;
+
+  let audioCtx = null;
+  let musicTimer = null;
+  let soundEnabled = true;
+  let musicEnabled = true;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  const melodyPattern = [
+    { freq: 329.63, dur: 0.4 },
+    { freq: 392.00, dur: 0.4 },
+    { freq: 493.88, dur: 0.4 },
+    { freq: 587.33, dur: 0.8 },
+    { freq: 493.88, dur: 0.4 },
+    { freq: 392.00, dur: 0.4 },
+    { freq: 329.63, dur: 0.8 },
+    { freq: 261.63, dur: 0.4 },
+    { freq: 329.63, dur: 0.4 },
+    { freq: 392.00, dur: 0.4 },
+    { freq: 440.00, dur: 0.8 },
+    { freq: 392.00, dur: 0.4 },
+    { freq: 329.63, dur: 0.4 },
+    { freq: 293.66, dur: 0.8 }
+  ];
+  let melodyIndex = 0;
+
+  function startRelaxingMusic() {
+    if (!musicEnabled || musicTimer) return;
+    initAudio();
+
+    musicTimer = setInterval(() => {
+      if (!musicEnabled || !audioCtx) return;
+      const note = melodyPattern[melodyIndex];
+      melodyIndex = (melodyIndex + 1) % melodyPattern.length;
+
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(note.freq, audioCtx.currentTime);
+
+        gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.035, audioCtx.currentTime + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + note.dur);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start();
+        osc.stop(audioCtx.currentTime + note.dur + 0.1);
+      } catch(e){}
+    }, 380);
+  }
+
+  function stopRelaxingMusic() {
+    if (musicTimer) {
+      clearInterval(musicTimer);
+      musicTimer = null;
+    }
+  }
+
+  function playSFX(type) {
+    if (!soundEnabled) return;
+    initAudio();
+    try {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+
+      if (type === 'click') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(400, now);
+        osc.frequency.exponentialRampToValueAtTime(200, now + 0.08);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.start(now); osc.stop(now + 0.08);
+      } else if (type === 'gem') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.08);
+        osc.frequency.setValueAtTime(783.99, now + 0.16);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now); osc.stop(now + 0.3);
+      } else if (type === 'push') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(120, now);
+        osc.frequency.linearRampToValueAtTime(60, now + 0.1);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.start(now); osc.stop(now + 0.1);
+      } else if (type === 'dash') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(200, now);
+        osc.frequency.exponentialRampToValueAtTime(600, now + 0.15);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.start(now); osc.stop(now + 0.15);
+      } else if (type === 'inverter') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.linearRampToValueAtTime(500, now + 0.2);
+        osc.frequency.linearRampToValueAtTime(250, now + 0.4);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+        osc.start(now); osc.stop(now + 0.4);
+      }
+    } catch(e){}
+  }
+
+  function getWorldName(w){
+    if(w === 0) return "MUNDO 1: FLORESTA";
+    if(w === 1) return "MUNDO 2: CAVERNA";
+    return "MUNDO 3: VULCÃO";
+  }
+
+  function difficultyTag(level){
+    if(level === 1) return "TUTORIAL";
+    if(level <= 10) return "NORMAL";
+    if(level <= 20) return "DIFÍCIL";
+    return "MUITO DIFÍCIL";
+  }
+
+  function mulberry32(seed){
+    return function(){
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
+
+  function walkPath(numRooms, rng){
+    const path = [{x:0,y:0}];
+    const visited = new Set(["0,0"]);
+    let cur = {x:0,y:0};
+    let lastD = null;
+    while(path.length < numRooms){
+      let candidates = DIRS.filter(d => !visited.has((cur.x+d[0])+","+(cur.y+d[1])));
+      if(candidates.length === 0) break; 
+      let pool = candidates;
+      if(lastD){
+        const turning = candidates.filter(d => !(d[0]===lastD[0] && d[1]===lastD[1]));
+        if(turning.length > 0 && rng() < 0.7) pool = turning;
+      }
+      const d = pool[Math.floor(rng()*pool.length)];
+      cur = {x:cur.x+d[0], y:cur.y+d[1]};
+      visited.add(cur.x+","+cur.y);
+      path.push(cur);
+      lastD = d;
+    }
+    return path;
+  }
+
+  function generateMazeLevel(numDoors, gemsPerRoom, seed, roomSize, scatterLevel, includeInverter){
+    const rng = mulberry32(seed);
+    const numRooms = numDoors + 1;
+    const path = walkPath(numRooms, rng);
+    const R = roomSize;
+    const mid = Math.floor(R/2);
+
+    let minX=0,maxX=0,minY=0,maxY=0;
+    path.forEach(p=>{ minX=Math.min(minX,p.x); maxX=Math.max(maxX,p.x); minY=Math.min(minY,p.y); maxY=Math.max(maxY,p.y); });
+    const cols = maxX-minX+1, gridRows = maxY-minY+1;
+    const width = cols*R + (cols+1);
+    const height = gridRows*R + (gridRows+1);
+
+    const grid = Array.from({length:height}, ()=>Array(width).fill("#"));
+    const originOf = (p) => ({ col: 1 + (p.x-minX)*(R+1), row: 1 + (p.y-minY)*(R+1) });
+
+    path.forEach(p=>{
+      const {col,row} = originOf(p);
+      for(let ry=0; ry<R; ry++) for(let rx=0; rx<R; rx++) grid[row+ry][col+rx] = ".";
+    });
+
+    path.forEach((p)=>{
+      const {col,row} = originOf(p);
+      grid[row+mid][col+mid] = "G";
+      if(gemsPerRoom >= 2) grid[row+R-1][col+R-1] = "G";
+    });
+
+    const start = originOf(path[0]);
+    grid[start.row][start.col] = "P";
+
+    if(includeInverter && path.length > 2){
+      const targetRoomIdx = Math.floor(path.length / 2);
+      const rPos = originOf(path[targetRoomIdx]);
+      grid[rPos.row][rPos.col + 1] = "I";
+    }
+
+    for(let i=0; i<path.length-1; i++){
+      const a = originOf(path[i]);
+      const dx = path[i+1].x - path[i].x, dy = path[i+1].y - path[i].y;
+      let doorRow, doorCol, crateRow, crateCol;
+      if(dx===1){ doorRow=a.row+mid; doorCol=a.col+R; crateRow=a.row+mid; crateCol=a.col+R-1; }
+      else if(dx===-1){ doorRow=a.row+mid; doorCol=a.col-1; crateRow=a.row+mid; crateCol=a.col; }
+      else if(dy===1){ doorRow=a.row+R; doorCol=a.col+mid; crateRow=a.row+R-1; crateCol=a.col+mid; }
+      else { doorRow=a.row-1; doorCol=a.col+mid; crateRow=a.row; crateCol=a.col+mid; }
+      grid[doorRow][doorCol] = "D";
+      if(grid[crateRow][crateCol] !== "P") grid[crateRow][crateCol] = "C";
+    }
+
+    if(scatterLevel > 0){
+      const scatterChance = Math.min(0.15 + scatterLevel*0.04, 0.45);
+      const scatterCount = Math.min(1 + Math.floor(scatterLevel/5), 2);
+      path.forEach(p=>{
+        const {col,row} = originOf(p);
+        for(let n=0; n<scatterCount; n++){
+          if(rng() > scatterChance) continue;
+          const rx = 1 + Math.floor(rng()*(R-2)), ry = 1 + Math.floor(rng()*(R-2));
+          if(grid[row+ry][col+rx] === ".") grid[row+ry][col+rx] = "C";
+        }
+      });
+    }
+
+    return { rows: grid.map(r=>r.join("")) };
+  }
+
+  function buildLevels(){
+    const list = [];
+    list.push({
+      custom: true,
+      rows: [
+        "################",
+        "#.P...C...D....#",
+        "##.#############",
+        "##.#############",
+        "##G#############",
+        "################"
+      ]
+    });
+
+    for(let L=2; L<=TOTAL_LEVELS; L++){
+      const roomSize = L < 6 ? 3 : (L < 15 ? 4 : 5); 
+      const numDoors = Math.min(2 + Math.floor(L/2.5), 14); 
+      const gemsPerRoom = L <= 10 ? 1 : 2;
+      const scatterLevel = L >= 6 ? Math.floor(L/3) : 0;
+      const includeInverter = (L >= 15 && L % 2 === 1);
+      list.push(generateMazeLevel(numDoors, gemsPerRoom, L*1024, roomSize, scatterLevel, includeInverter));
+    }
+    return list;
+  }
+
+  const LEVELS = buildLevels();
+  const TILE = 24;
+
+  let state = "menu";
+  let currentWorld = 0;
+  let levelIndex = 0;
+  let grid = [];
+  let crates = [];
+  let player = {x:0, y:0};
+  let lastDir = {dx: 1, dy: 0};
+  let gemsTotal = 0, gemsCollected = 0;
+  
+  let timeElapsed = 0; 
+  let timerId = null;
+
+  let controlsInverted = false;
+  let inversionTimer = 0;
+
+  let levelTimes = [];
+  let bestTimes = {};
+  let unlockedLevel = 0;
+  let animFrame = null;
+  let pulseT = 0;
+
+  const screenEl = document.getElementById("screen");
+
+  async function loadProgress(){
+    try{
+      const val = localStorage.getItem("craterush-save-v1.0.1");
+      if(val){
+        const data = JSON.parse(val);
+        bestTimes = data.bestTimes || {};
+        unlockedLevel = data.unlockedLevel || 0;
+        soundEnabled = data.sound !== undefined ? data.sound : true;
+        musicEnabled = data.music !== undefined ? data.music : true;
+      }
+    }catch(e){ bestTimes = {}; unlockedLevel = 0; }
+  }
+  async function saveProgress(){
+    try{ 
+      localStorage.setItem("craterush-save-v1.0.1", JSON.stringify({
+        bestTimes, unlockedLevel, sound: soundEnabled, music: musicEnabled
+      }));
+    }catch(e){ }
+  }
+
+  function applyTheme(idx) {
+    const r = document.documentElement.style;
+    if(idx < 10) {
+      r.setProperty('--wall', '#4a4e69'); r.setProperty('--floor', '#22223b'); r.setProperty('--wall-edge', '#2a2c3d'); r.setProperty('--gem', '#4cc9f0'); r.setProperty('--gem-edge', '#0f8bb0');
+    } else if(idx < 20) {
+      r.setProperty('--wall', '#2b4c66'); r.setProperty('--floor', '#1a2736'); r.setProperty('--wall-edge', '#15202e'); r.setProperty('--gem', '#a0e8af'); r.setProperty('--gem-edge', '#3b7a4a');
+    } else {
+      r.setProperty('--wall', '#5e2e33'); r.setProperty('--floor', '#261416'); r.setProperty('--wall-edge', '#33171a'); r.setProperty('--gem', '#ff9f1c'); r.setProperty('--gem-edge', '#b86207');
+    }
+  }
+
+  function parseLevel(idx){
+    applyTheme(idx);
+    const def = LEVELS[idx];
+    const rows = def.rows;
+    grid = []; crates = [];
+    gemsTotal = 0; gemsCollected = 0;
+    lastDir = {dx: 1, dy: 0};
+    controlsInverted = false;
+    inversionTimer = 0;
+    
+    for(let y=0;y<rows.length;y++){
+      const rowArr = [];
+      for(let x=0;x<rows[y].length;x++){
+        const ch = rows[y][x];
+        let tile = {type:"floor", gem:false, inverter:false};
+        if(ch === "#") tile = {type:"wall"};
+        else if(ch === "D") tile = {type:"door"};
+        else if(ch === "G"){ tile = {type:"floor", gem:true}; gemsTotal++; }
+        else if(ch === "I"){ tile = {type:"floor", inverter:true}; }
+        else if(ch === "P"){ player = {x,y}; tile = {type:"floor", gem:false}; }
+        else if(ch === "C"){ crates.push({x,y}); tile = {type:"floor", gem:false}; }
+        rowArr.push(tile);
+      }
+      grid.push(rowArr);
+    }
+  }
+
+  function crateAt(x,y){ return crates.find(c=>c.x===x && c.y===y); }
+
+  function attemptMove(dx,dy){
+    if(state !== "playing") return;
+    
+    if(controlsInverted){
+      dx = -dx;
+      dy = -dy;
+    }
+
+    lastDir = {dx, dy};
+    
+    const nx = player.x+dx, ny = player.y+dy;
+    if(ny<0||ny>=grid.length||nx<0||nx>=grid[0].length) return;
+    const targetTile = grid[ny][nx];
+    
+    if(targetTile.type === "wall") return;
+    
+    const crate = crateAt(nx,ny);
+    if(crate){
+      const bx = nx+dx, by = ny+dy;
+      if(by<0||by>=grid.length||bx<0||bx>=grid[0].length) return;
+      const beyondTile = grid[by][bx];
+      
+      if(beyondTile.type === "wall" || crateAt(bx,by)) return;
+      
+      if(beyondTile.type === "door"){
+        grid[by][bx] = {type:"floor", gem:false};
+        crates = crates.filter(c=>c!==crate);
+        playSFX('push');
+      } else if(beyondTile.type === "floor"){
+        crate.x = bx; crate.y = by;
+        playSFX('push');
+      } else return;
+      
+      player.x = nx; player.y = ny;
+    } else if(targetTile.type === "door"){
+      return; 
+    } else {
+      player.x = nx; player.y = ny;
+      if(targetTile.gem){
+        targetTile.gem = false;
+        gemsCollected++;
+        playSFX('gem');
+        if(gemsCollected >= gemsTotal) completeLevel();
+      }
+      if(targetTile.inverter){
+        targetTile.inverter = false;
+        controlsInverted = true;
+        inversionTimer = 7.0;
+        playSFX('inverter');
+      }
+    }
+    render();
+  }
+
+  function doDash(){
+    if(state !== "playing") return;
+    playSFX('dash');
+    const startX = player.x, startY = player.y;
+    attemptMove(lastDir.dx, lastDir.dy);
+    if(player.x !== startX || player.y !== startY) {
+       attemptMove(lastDir.dx, lastDir.dy);
+    }
+  }
+
+  function startTimer(){
+    timeElapsed = 0;
+    clearInterval(timerId);
+    timerId = setInterval(()=>{
+      timeElapsed += 0.1;
+      if(controlsInverted){
+        inversionTimer -= 0.1;
+        if(inversionTimer <= 0) controlsInverted = false;
+      }
+      updateHud();
+    }, 100);
+  }
+  function stopTimer(){ clearInterval(timerId); }
+
+  async function completeLevel(){
+    stopTimer();
+    levelTimes[levelIndex] = timeElapsed;
+    const prevBest = bestTimes[levelIndex];
+    if(prevBest === undefined || timeElapsed < prevBest){
+      bestTimes[levelIndex] = timeElapsed;
+    }
+    if(levelIndex >= unlockedLevel && levelIndex < LEVELS.length - 1){
+      unlockedLevel = levelIndex + 1;
+    }
+    await saveProgress();
+
+    if(levelIndex === LEVELS.length-1) state = "victory";
+    else state = "levelComplete";
+    renderScreen();
+  }
+
+  function startLevel(idx){
+    levelIndex = idx;
+    parseLevel(idx);
+    state = "playing";
+    renderScreen();
+    startTimer();
+  }
+
+  function restartGame(){ levelTimes = []; startLevel(0); }
+
+  function getCss(varName){ return getComputedStyle(document.documentElement).getPropertyValue(varName).trim(); }
+
+  function drawGame(canvas){
+    const ctx = canvas.getContext("2d");
+    const w = grid[0].length, h = grid.length;
+    canvas.width = w*TILE; canvas.height = h*TILE;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    for(let y=0;y<h;y++){
+      for(let x=0;x<w;x++){
+        const t = grid[y][x];
+        const px = x*TILE, py = y*TILE;
+        
+        if(t.type === "wall"){
+          ctx.fillStyle = "rgba(0,0,0,0.4)";
+          ctx.fillRect(px, py+TILE-4, TILE, 4);
+          ctx.fillStyle = getCss("--wall"); ctx.fillRect(px,py,TILE,TILE-2);
+          ctx.fillStyle = getCss("--wall-edge"); ctx.fillRect(px,py,TILE,2); ctx.fillRect(px,py,2,TILE-2);
+        } else if(t.type === "door"){
+          ctx.fillStyle = getCss("--door"); ctx.fillRect(px,py,TILE,TILE);
+          ctx.strokeStyle = getCss("--door-hatch"); ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(px,py+TILE); ctx.lineTo(px+TILE,py); ctx.moveTo(px,py); ctx.lineTo(px+TILE,py+TILE); ctx.stroke();
+        } else {
+          ctx.fillStyle = getCss("--floor"); ctx.fillRect(px,py,TILE,TILE);
+          ctx.fillStyle = "rgba(255,255,255,0.02)"; if((x+y)%2===0) ctx.fillRect(px,py,TILE,TILE);
+          if(t.gem) drawGem(ctx, px, py);
+          if(t.inverter) drawInverterCrystal(ctx, px, py);
+        }
+      }
+    }
+
+    crates.forEach(c=>drawCrate(ctx, c.x*TILE, c.y*TILE));
+    drawPlayer(ctx, player.x*TILE, player.y*TILE);
+  }
+
+  function drawCrate(ctx,px,py){
+    ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(px+4,py+4,TILE-4,TILE-4);
+    ctx.fillStyle = getCss("--crate"); ctx.fillRect(px+2,py+2,TILE-4,TILE-4);
+    ctx.strokeStyle = getCss("--crate-edge"); ctx.lineWidth = 2; ctx.strokeRect(px+2,py+2,TILE-4,TILE-4);
+    ctx.beginPath(); ctx.moveTo(px+2,py+2); ctx.lineTo(px+TILE-2,py+TILE-2); ctx.moveTo(px+TILE-2,py+2); ctx.lineTo(px+2,py+TILE-2); ctx.stroke();
+  }
+
+  function drawGem(ctx,px,py){
+    const cx = px+TILE/2, cy = py+TILE/2;
+    const pulse = 1 + Math.sin(pulseT/12)*0.08;
+    const r = (TILE/2-4)*pulse;
+    ctx.fillStyle = getCss("--gem");
+    ctx.beginPath(); ctx.moveTo(cx, cy-r); ctx.lineTo(cx+r, cy); ctx.lineTo(cx, cy+r); ctx.lineTo(cx-r, cy); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = getCss("--gem-edge"); ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.fillRect(cx-1,cy-r+3,2,2);
+  }
+
+  function drawInverterCrystal(ctx,px,py){
+    const cx = px+TILE/2, cy = py+TILE/2;
+    const pulse = 1 + Math.cos(pulseT/10)*0.1;
+    const r = (TILE/2-5)*pulse;
+    ctx.fillStyle = "#9c27b0";
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = "#e1bee7"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.font = "10px 'Press Start 2P', monospace";
+    ctx.fillText("⇄", cx - 5, cy + 4);
+  }
+
+  function drawPlayer(ctx,px,py){
+    ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(px+4,py+4,TILE-6,TILE-6);
+    ctx.fillStyle = controlsInverted ? "#9c27b0" : getCss("--player"); 
+    ctx.fillRect(px+3,py+3,TILE-6,TILE-6);
+    ctx.strokeStyle = controlsInverted ? "#e1bee7" : getCss("--player-edge"); 
+    ctx.lineWidth = 2; ctx.strokeRect(px+3,py+3,TILE-6,TILE-6);
+    
+    let eX = 0, eY = 0;
+    if(lastDir.dx === 1) eX = 3; else if(lastDir.dx === -1) eX = -3;
+    if(lastDir.dy === 1) eY = 3; else if(lastDir.dy === -1) eY = -3;
+
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(px+7 + eX, py+8 + eY, 2, 2);
+    ctx.fillRect(px+TILE-9 + eX, py+8 + eY, 2, 2);
+  }
+
+  function loopAnim(){
+    pulseT++;
+    if(state === "playing"){
+      const canvas = document.getElementById("gameCanvas");
+      if(canvas) drawGame(canvas);
+    }
+    animFrame = requestAnimationFrame(loopAnim);
+  }
+
+  function updateHud(){
+    const dBar = document.getElementById("dashBar");
+    if(dBar){
+      dBar.style.width = "100%";
+      dBar.style.background = getCss("--dash-ready");
+    }
+    const timeEl = document.getElementById("hudTime");
+    if(timeEl) {
+      let txt = "⏱ "+timeElapsed.toFixed(1)+"s";
+      if(controlsInverted) txt += ` [INV: ${inversionTimer.toFixed(1)}s]`;
+      timeEl.textContent = txt;
+      timeEl.style.color = controlsInverted ? "#e1bee7" : "var(--text)";
+    }
+    const gemEl = document.getElementById("hudGems");
+    if(gemEl) gemEl.textContent = gemsCollected+" / "+gemsTotal;
+  }
+
+  function fmt(sec){ return sec.toFixed(1)+"s"; }
+
+  function renderScreen(){
+    if(musicEnabled) startRelaxingMusic();
+    else stopRelaxingMusic();
+
+    if(state === "menu") renderMenu();
+    else if(state === "worldMap") renderWorldMap();
+    else if(state === "options") renderOptions();
+    else if(state === "updates") renderUpdates();
+    else if(state === "playing") renderPlaying();
+    else if(state === "levelComplete") renderLevelComplete();
+    else if(state === "victory") renderVictory();
+  }
+
+  function renderMenu(){
+    applyTheme(0);
+    let bestLine = "";
+    if(bestTimes[0] !== undefined) bestLine = "<div class='best' style='font-size:13px; color:var(--accent); margin-top:2px;'>Fase 1: "+fmt(bestTimes[0])+"</div>";
+    
+    screenEl.innerHTML = `
+      <div class="panel">
+        <div class="big-msg">CRATE RUSH</div>
+        <div class="subtitle" style="color: var(--accent);">Versão 1.0.1</div>
+        ${bestLine}
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px;">
+          <button id="mapBtn" style="background: var(--gem); color: #031017;">MAPA DE MUNDOS 🗺</button>
+          <button id="quickStartBtn" class="secondary" style="margin-top: 0;">JOGAR FASE 1 ▶</button>
+          <div style="display: flex; gap: 8px;">
+            <button id="optionsBtn" class="secondary" style="margin-top: 0;">OPÇÕES</button>
+            <button id="updatesBtn" class="secondary" style="margin-top: 0;">PATCH</button>
+          </div>
+        </div>
+      </div>`;
+    
+    document.getElementById("mapBtn").onclick = ()=>{ playSFX('click'); state="worldMap"; renderScreen(); };
+    document.getElementById("quickStartBtn").onclick = ()=>{ playSFX('click'); startLevel(0); };
+    document.getElementById("optionsBtn").onclick = ()=>{ playSFX('click'); state="options"; renderScreen(); };
+    document.getElementById("updatesBtn").onclick = ()=>{ playSFX('click'); state="updates"; renderScreen(); };
+  }
+
+  function renderWorldMap(){
+    applyTheme(currentWorld * 10);
+    let htmlTabs = "";
+    for(let w=0; w<3; w++){
+      htmlTabs += `<div class="world-tab ${currentWorld===w?'active':''}" data-world="${w}">M${w+1}</div>`;
+    }
+
+    const startIdx = currentWorld * 10;
+    const endIdx = startIdx + 10;
+    let rowsHtml = "";
+
+    let currentWorldLevels = [];
+    for(let i=startIdx; i<endIdx; i++) currentWorldLevels.push(i);
+
+    const pattern = [3, 2, 3, 2];
+    let idxCounter = 0;
+
+    for(let r=0; r<pattern.length && idxCounter < currentWorldLevels.length; r++){
+      const count = pattern[r];
+      let rowNodes = [];
+      for(let c=0; c<count && idxCounter < currentWorldLevels.length; c++){
+        rowNodes.push(currentWorldLevels[idxCounter++]);
+      }
+      
+      if(r % 2 === 1) rowNodes.reverse();
+
+      let nodesInner = "";
+      rowNodes.forEach(i=>{
+        const isUnlocked = i <= unlockedLevel;
+        const isCompleted = bestTimes[i] !== undefined;
+        const nodeClass = isCompleted ? "stage-node completed" : (isUnlocked ? "stage-node unlocked" : "stage-node");
+        
+        nodesInner += `
+          <div class="${nodeClass}" data-level="${i}">
+            <span class="node-num">${i+1}</span>
+            <span class="node-star">${isCompleted ? '★' : (isUnlocked ? '▶' : '🔒')}</span>
+          </div>
+        `;
+      });
+
+      rowsHtml += `<div class="duo-row" style="justify-content: ${r%2===1?'space-around':'center'};">${nodesInner}</div>`;
+    }
+
+    screenEl.innerHTML = `
+      <div class="world-map-container">
+        <div class="world-header-row">
+          <div class="big-msg" style="font-size: 13px; margin: 0;">${getWorldName(currentWorld)}</div>
+          <div class="world-tabs">${htmlTabs}</div>
+        </div>
+        <div class="duo-path-wrapper scroll-box">
+          ${rowsHtml}
+        </div>
+        <button id="backMenuBtn" class="secondary" style="margin-top: 10px;">◀ MENU PRINCIPAL</button>
+      </div>
+    `;
+
+    document.querySelectorAll(".world-tab").forEach(tab=>{
+      tab.onclick = (e)=>{
+        playSFX('click');
+        currentWorld = parseInt(e.target.dataset.world);
+        renderWorldMap();
+      };
+    });
+
+    document.querySelectorAll(".stage-node").forEach(node=>{
+      node.onclick = (e)=>{
+        const lvl = parseInt(e.currentTarget.dataset.level);
+        if(lvl <= unlockedLevel){
+          playSFX('click');
+          startLevel(lvl);
+        }
+      };
+    });
+
+    document.getElementById("backMenuBtn").onclick = ()=>{ playSFX('click'); state="menu"; renderScreen(); };
+  }
+
+  function renderOptions(){
+    screenEl.innerHTML = `
+      <div class="panel">
+        <div class="big-msg">OPÇÕES</div>
+        <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 16px; text-align: left; background: var(--floor); padding: 14px; border: 2px solid var(--panel-edge); border-radius: 4px;">
+          <label style="color: var(--text); font-size: 16px; cursor: pointer;">
+            <input type="checkbox" id="soundToggle" ${soundEnabled?'checked':''} style="accent-color: var(--gem);"> Efeitos Sonoros (SFX)
+          </label>
+          <label style="color: var(--text); font-size: 16px; cursor: pointer;">
+            <input type="checkbox" id="musicToggle" ${musicEnabled?'checked':''} style="accent-color: var(--gem);"> Música Relaxante Lo-Fi
+          </label>
+        </div>
+        <button id="backBtn" class="secondary" style="margin-top: 16px;">◀ VOLTAR</button>
+      </div>`;
+    
+    document.getElementById("soundToggle").onchange = (e)=>{
+      soundEnabled = e.target.checked;
+      saveProgress();
+    };
+    document.getElementById("musicToggle").onchange = (e)=>{
+      musicEnabled = e.target.checked;
+      if(!musicEnabled) stopRelaxingMusic();
+      else startRelaxingMusic();
+      saveProgress();
+    };
+
+    document.getElementById("backBtn").onclick = ()=>{ playSFX('click'); state="menu"; renderScreen(); };
+  }
+
+  function renderUpdates(){
+    screenEl.innerHTML = `
+      <div class="panel">
+        <div class="big-msg">HISTÓRICO DE PATCHES</div>
+        <div class="scroll-box" style="max-height: 160px; overflow-y: auto; text-align: left; margin-top: 12px; padding: 10px; background: var(--floor); border: 2px solid var(--panel-edge); border-radius: 4px;">
+          <div style="margin-bottom: 12px;">
+            <strong style="color: var(--accent);">Versão 1.0.1:</strong>
+            <ul style="padding-left: 18px; font-size: 12px; color: #c9c9e8; line-height: 1.4; margin: 4px 0 0 0;">
+              <li>Remoção total da caixa de texto explicativa ao entrar na fase 1.</li>
+              <li style="color: #48e39c;">Remoção completa do tempo de recarga (cooldown) do botão Dash.</li>
+            </ul>
+          </div>
+          <div>
+            <strong style="color: var(--accent);">Versão 1.0 (Lançamento):</strong>
+            <ul style="padding-left: 18px; font-size: 12px; color: #c9c9e8; line-height: 1.4; margin: 4px 0 0 0;">
+              <li>Lançamento oficial com 30 fases divididas em 3 mundos.</li>
+              <li>Trilha sonora relaxante em Lo-Fi Chiptune e sistema de mapa em zigue-zague.</li>
+            </ul>
+          </div>
+        </div>
+        <button id="backBtn" class="secondary" style="margin-top: 16px;">◀ VOLTAR</button>
+      </div>`;
+    document.getElementById("backBtn").onclick = ()=>{ playSFX('click'); state="menu"; renderScreen(); };
+  }
+
+  function renderPlaying(){
+    screenEl.innerHTML = `
+      <div id="hud">
+        <div class="hud-block">FASE ${levelIndex+1}/${LEVELS.length} · ${difficultyTag(levelIndex+1)}</div>
+        <div class="hud-block" id="hudTime">⏱ 0.0s</div>
+        <div class="hud-block">💎 <span id="hudGems">0/0</span></div>
+      </div>
+      <div id="dashWrap"><div id="dashBar"></div><div class="dash-label">DASH (PRONTO)</div></div>
+      <div id="gameWrap"><canvas id="gameCanvas"></canvas></div>
+      <div id="controls">
+        <div class="dpad">
+          <button class="dpad-btn" id="btn-up">▲</button>
+          <button class="dpad-btn" id="btn-down">▼</button>
+          <button class="dpad-btn" id="btn-left">◀</button>
+          <button class="dpad-btn" id="btn-right">▶</button>
+        </div>
+        <div class="action-pad">
+          <button class="action-btn" id="dashBtn" title="Dash">DASH</button>
+          <button class="action-btn" id="restartBtn" title="Reiniciar">↺</button>
+        </div>
+      </div>
+    `;
+    const canvas = document.getElementById("gameCanvas");
+    drawGame(canvas);
+    updateHud();
+
+    document.getElementById("restartBtn").onclick = ()=>{ playSFX('click'); startLevel(levelIndex); };
+    document.getElementById("dashBtn").onclick = doDash;
+
+    document.getElementById("btn-up").onclick = ()=>attemptMove(0,-1);
+    document.getElementById("btn-down").onclick = ()=>attemptMove(0,1);
+    document.getElementById("btn-left").onclick = ()=>attemptMove(-1,0);
+    document.getElementById("btn-right").onclick = ()=>attemptMove(1,0);
+  }
+
+  function renderLevelComplete(){
+    const spent = levelTimes[levelIndex];
+    const best = bestTimes[levelIndex];
+    screenEl.innerHTML = `
+      <div class="panel">
+        <div class="big-msg">FASE COMPLETA!</div>
+        <p>Seu Tempo: ${fmt(spent)}<br>Recorde: ${best?fmt(best):fmt(spent)}</p>
+        <div style="display:flex; gap:8px; margin-top: 14px;">
+          <button id="mapReturnBtn" class="secondary" style="margin-top:0;">MAPA</button>
+          <button id="nextBtn" style="margin-top:0;">PRÓXIMA ▶</button>
+        </div>
+      </div>`;
+    document.getElementById("mapReturnBtn").onclick = ()=>{ playSFX('click'); state="worldMap"; renderScreen(); };
+    document.getElementById("nextBtn").onclick = ()=>{
+      playSFX('click');
+      if(levelIndex + 1 < LEVELS.length) startLevel(levelIndex + 1);
+      else { state="worldMap"; renderScreen(); }
+    };
+  }
+
+  function renderVictory(){
+    const total = levelTimes.reduce((a,b)=>a+b,0);
+    screenEl.innerHTML = `
+      <div class="panel">
+        <div class="big-msg" style="color:var(--accent)">VOCÊ VENCEU! 🏆</div>
+        <p>Você completou todas as ${LEVELS.length} fases!<br><br>Tempo total: <strong>${fmt(total)}</strong></p>
+        <button id="mapBtn" class="secondary">VER MAPA DE MUNDOS</button>
+        <button id="againBtn">JOGAR NOVAMENTE ↺</button>
+      </div>`;
+    document.getElementById("mapBtn").onclick = ()=>{ playSFX('click'); state="worldMap"; renderScreen(); };
+    document.getElementById("againBtn").onclick = ()=>{ playSFX('click'); restartGame(); };
+  }
+
+  window.addEventListener("keydown",(e)=>{
+    if(state !== "playing") return;
+    if(e.key === "r" || e.key === "R") { e.preventDefault(); startLevel(levelIndex); return; }
+    if(e.key === " ") { e.preventDefault(); doDash(); return; }
+    
+    const map = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0], w:[0,-1], s:[0,1], a:[-1,0], d:[1,0], W:[0,-1], S:[0,1], A:[-1,0], D:[1,0] };
+    if(map[e.key]){ e.preventDefault(); attemptMove(map[e.key][0], map[e.key][1]); }
+  });
+
+  function render(){ updateHud(); }
+
+  window.addEventListener('pointerdown', () => {
+    initAudio();
+  }, { once: true });
+
+  (async function init(){
+    await loadProgress();
+    renderMenu();
+    loopAnim();
+  })();
+})();
+</script>
+</body>
+</html>
